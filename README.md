@@ -1,4 +1,4 @@
-# 🎓 AI Conversational Classroom Intelligence System
+# AI Conversational Classroom Intelligence System
 
 > Real-time YOLO person detection · Flask API · Convai AI Staff · Privacy-first
 
