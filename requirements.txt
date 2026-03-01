@@ -1,0 +1,14 @@
+# AI Classroom Intelligence System - Dependencies
+# Install with: pip install -r requirements.txt
+
+# Core
+flask==3.0.3
+flask-cors==4.0.1
+python-dotenv==1.0.1
+
+# Convai API integration
+requests==2.32.3
+
+# Computer Vision
+opencv-python==4.10.0.84
+ultralytics==8.2.80          # YOLOv8 — downloads yolov8n.pt on first run

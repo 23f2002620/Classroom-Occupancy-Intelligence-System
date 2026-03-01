@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARIA — Classroom Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    /* ─── Reset & Tokens ─────────────────────────────────────────── */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg:          #000000;
+      --surface-1:   rgba(255,255,255,0.04);
+      --surface-2:   rgba(255,255,255,0.07);
+      --surface-3:   rgba(255,255,255,0.11);
+      --border:      rgba(255,255,255,0.10);
+      --border-hi:   rgba(255,255,255,0.18);
+      --text:        #f5f5f7;
+      --text-2:      rgba(245,245,247,0.60);
+      --text-3:      rgba(245,245,247,0.35);
+      --accent:      #0a84ff;
+      --accent-glow: rgba(10,132,255,0.35);
+      --green:       #30d158;
+      --green-glow:  rgba(48,209,88,0.30);
+      --yellow:      #ffd60a;
+      --red:         #ff453a;
+      --red-glow:    rgba(255,69,58,0.25);
+      --purple:      #bf5af2;
+      --radius-sm:   10px;
+      --radius:      18px;
+      --radius-lg:   26px;
+      --blur:        blur(24px) saturate(180%);
+      --font-body:   'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --ease-out:    cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ─── Ambient background ─────────────────────────────────────── */
+    .bg-orbs {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.25;
+      animation: drift 18s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 600px; height: 600px; background: #0a84ff; top: -200px; left: -150px; animation-delay: 0s; }
+    .orb-2 { width: 500px; height: 500px; background: #30d158; top: 30%; right: -180px; animation-delay: -6s; }
+    .orb-3 { width: 400px; height: 400px; background: #bf5af2; bottom: -150px; left: 30%; animation-delay: -12s; }
+    @keyframes drift {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(30px, 20px) scale(1.08); }
+    }
+
+    /* ─── Layout wrapper ─────────────────────────────────────────── */
+    .app { position: relative; z-index: 1; min-height: 100vh; }
+
+    /* ─── Navigation bar ─────────────────────────────────────────── */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(0,0,0,0.72);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border-bottom: 1px solid var(--border);
+      padding: 0 40px;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+    .nav-logo {
+      width: 28px; height: 28px;
+      background: linear-gradient(135deg, var(--accent), var(--purple));
+      border-radius: 7px;
+      display: grid; place-items: center;
+      font-size: 14px;
+    }
+    .nav-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: -0.3px;
+    }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .nav-room {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-2);
+    }
+    .nav-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-3);
+    }
+    .status-pip {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--text-3);
+      transition: background 0.4s ease, box-shadow 0.4s ease;
+    }
+    .status-pip.live {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green-glow);
+      animation: blink 2s ease-in-out infinite;
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* ─── Dashboard screen ───────────────────────────────────────── */
+    #dashScreen {
+      padding: 32px 40px 60px;
+      animation: fadeInUp 0.5s var(--ease-out) forwards;
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ─── Section header ─────────────────────────────────────────── */
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .section-title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+    .section-sub {
+      font-size: 13px;
+      color: var(--text-3);
+    }
+
+    /* ─── Glass card ─────────────────────────────────────────────── */
+    .card {
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      overflow: hidden;
+      transition: border-color 0.3s ease, background 0.3s ease, transform 0.3s var(--ease-spring);
+    }
+    .card:hover {
+      border-color: var(--border-hi);
+      background: var(--surface-2);
+      transform: translateY(-2px);
+    }
+    .card-body { padding: 24px; }
+
+    /* ─── Grids ──────────────────────────────────────────────────── */
+    .grid-hero { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .grid-mid  { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; margin-bottom: 14px; }
+    .grid-bot  { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+    /* ─── Big count card ─────────────────────────────────────────── */
+    .count-card {
+      grid-column: span 2;
+      background: linear-gradient(145deg, rgba(10,132,255,0.15), rgba(10,132,255,0.04));
+      border-color: rgba(10,132,255,0.30);
+      position: relative;
+      overflow: hidden;
+    }
+    .count-card::before {
+      content: '';
+      position: absolute;
+      top: -60px; right: -60px;
+      width: 220px; height: 220px;
+      background: radial-gradient(circle, rgba(10,132,255,0.25) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .count-label {
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    .count-number {
+      font-size: 80px;
+      font-weight: 700;
+      letter-spacing: -4px;
+      line-height: 1;
+      color: var(--text);
+      transition: all 0.5s var(--ease-spring);
+    }
+    .count-sub {
+      font-size: 14px;
+      color: var(--text-2);
+      margin-top: 8px;
+    }
+    .occ-bar-wrap { margin-top: 20px; }
+    .occ-bar-track {
+      height: 4px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .occ-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--purple));
+      transition: width 0.8s var(--ease-out);
+    }
+    .occ-bar-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-3);
+      margin-top: 6px;
+    }
+
+    /* ─── Stat card ──────────────────────────────────────────────── */
+    .stat-eyebrow {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-3);
+      margin-bottom: 8px;
+    }
+    .stat-value {
+      font-size: 36px;
+      font-weight: 700;
+      letter-spacing: -1.5px;
+      line-height: 1;
+    }
+    .stat-meta {
+      font-size: 13px;
+      color: var(--text-2);
+      margin-top: 6px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      margin-top: 10px;
+    }
+    .pill-green { background: rgba(48,209,88,0.14); color: var(--green); }
+    .pill-red   { background: rgba(255,69,58,0.14);  color: var(--red); }
+    .pill-gray  { background: rgba(255,255,255,0.07); color: var(--text-2); }
+
+    /* ─── Session control card ───────────────────────────────────── */
+    .session-card { display: flex; flex-direction: column; }
+    .session-body { padding: 24px; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+    .timer-display {
+      font-size: 44px;
+      font-weight: 300;
+      letter-spacing: -2px;
+      color: var(--text-3);
+      transition: color 0.5s ease;
+      text-align: center;
+      padding: 10px 0;
+    }
+    .timer-display.running { color: var(--green); }
+
+    .btn {
+      border: none;
+      border-radius: 980px;
+      padding: 13px 24px;
+      font-size: 15px;
+      font-weight: 600;
+      font-family: var(--font-body);
+      cursor: pointer;
+      transition: transform 0.18s var(--ease-spring), opacity 0.2s ease, box-shadow 0.3s ease;
+      letter-spacing: -0.2px;
+      width: 100%;
+    }
+    .btn:hover:not(:disabled) { transform: scale(1.02); }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none !important; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 24px var(--accent-glow);
+    }
+    .btn-primary:hover:not(:disabled) { box-shadow: 0 6px 32px var(--accent-glow); }
+
+    .btn-stop {
+      background: rgba(255,69,58,0.15);
+      color: var(--red);
+      border: 1px solid rgba(255,69,58,0.25);
+    }
+    .btn-stop:hover:not(:disabled) {
+      background: rgba(255,69,58,0.22);
+      box-shadow: 0 4px 20px var(--red-glow);
+    }
+
+    .session-info {
+      font-size: 12px;
+      color: var(--text-3);
+      text-align: center;
+      min-height: 18px;
+      transition: opacity 0.3s;
+    }
+
+    /* ─── Chart card ─────────────────────────────────────────────── */
+    .chart-wrap { height: 200px; position: relative; }
+
+    /* ─── Alert cards ────────────────────────────────────────────── */
+    .alert-list { display: flex; flex-direction: column; gap: 10px; }
+    .alert-item {
+      display: flex;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      transition: all 0.25s ease;
+    }
+    .alert-item:hover { transform: translateX(4px); }
+    .alert-warn { background: rgba(255,214,10,0.07); border-color: rgba(255,214,10,0.18); }
+    .alert-info { background: rgba(10,132,255,0.07); border-color: rgba(10,132,255,0.18); }
+    .alert-ok   { background: rgba(48,209,88,0.06); border-color: rgba(48,209,88,0.15); text-align:center; justify-content:center; }
+    .alert-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+    .alert-msg  { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 3px; }
+    .alert-hint { font-size: 12px; color: var(--text-2); }
+
+    /* ─── ARIA chat ──────────────────────────────────────────────── */
+    .aria-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 20px 24px 0;
+    }
+    .aria-avatar {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--purple));
+      border-radius: 50%;
+      display: grid; place-items: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+    .aria-name { font-size: 15px; font-weight: 600; }
+    .aria-role { font-size: 12px; color: var(--text-3); }
+
+    .chat-area {
+      padding: 14px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+    .bubble {
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      max-width: 88%;
+      animation: bubbleIn 0.3s var(--ease-spring) forwards;
+    }
+    @keyframes bubbleIn {
+      from { opacity: 0; transform: scale(0.92) translateY(6px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .bubble-ai {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+    }
+    .bubble-user {
+      background: var(--accent);
+      color: #fff;
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+
+    .chat-input-row {
+      display: flex;
+      gap: 8px;
+      padding: 14px 24px 20px;
+      border-top: 1px solid var(--border);
+    }
+    .chat-input {
+      flex: 1;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 980px;
+      padding: 10px 16px;
+      color: var(--text);
+      font-size: 14px;
+      font-family: var(--font-body);
+      outline: none;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .chat-input:focus {
+      border-color: var(--accent);
+      background: var(--surface-3);
+    }
+    .chat-input::placeholder { color: var(--text-3); }
+    .chat-send {
+      width: 38px; height: 38px;
+      background: var(--accent);
+      border: none;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+      display: grid; place-items: center;
+      transition: transform 0.18s var(--ease-spring), box-shadow 0.2s;
+      flex-shrink: 0;
+    }
+    .chat-send:hover { transform: scale(1.1); box-shadow: 0 4px 16px var(--accent-glow); }
+    .chat-send:active { transform: scale(0.95); }
+
+    /* ─── Session table ──────────────────────────────────────────── */
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      text-align: left;
+      padding: 10px 14px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-3);
+      border-bottom: 1px solid var(--border);
+    }
+    tbody td {
+      padding: 14px;
+      font-size: 13px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      color: var(--text-2);
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr { transition: background 0.2s ease; }
+    tbody tr:hover td { background: var(--surface-1); color: var(--text); }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-green { background: rgba(48,209,88,0.14); color: var(--green); }
+    .badge-yellow{ background: rgba(255,214,10,0.14); color: var(--yellow); }
+    .badge-red   { background: rgba(255,69,58,0.14);  color: var(--red); }
+
+    /* ─── Utility ────────────────────────────────────────────────── */
+    .mb-4  { margin-bottom: 32px; }
+    .empty-state {
+      text-align: center;
+      padding: 32px;
+      color: var(--text-3);
+      font-size: 13px;
+    }
+
+    /* ─── Responsive ─────────────────────────────────────────────── */
+    @media (max-width: 1100px) {
+      .grid-hero { grid-template-columns: 1fr 1fr; }
+      .count-card { grid-column: span 2; }
+    }
+    @media (max-width: 800px) {
+      nav { padding: 0 20px; }
+      #dashScreen { padding: 20px; }
+      .grid-hero, .grid-mid, .grid-bot { grid-template-columns: 1fr; }
+      .count-card { grid-column: span 1; }
+      .count-number { font-size: 60px; }
+    }
+
+    /* ─── Voice visualiser bars ──────────────────────────────────── */
+    .bar {
+      width: 3px;
+      height: 12px;
+      background: var(--accent);
+      border-radius: 2px;
+      animation: barPulse 0.8s ease-in-out infinite alternate;
+    }
+    .bar:nth-child(2) { animation-delay: 0.15s; }
+    .bar:nth-child(3) { animation-delay: 0.30s; }
+    .bar:nth-child(4) { animation-delay: 0.45s; }
+    .bar:nth-child(5) { animation-delay: 0.60s; }
+
+    /* ─── CSS Avatar animations ──────────────────────────────────── */
+    @keyframes float {
+      0%,100% { transform: translateY(0px); }
+      50%      { transform: translateY(-8px); }
+    }
+    @keyframes glowPulse {
+      0%,100% { opacity:0.6; transform:scale(1); }
+      50%      { opacity:1.0; transform:scale(1.08); }
+    }
+    @keyframes ringExpand {
+      0%   { transform:scale(0.9); opacity:0.6; }
+      50%  { transform:scale(1.1); opacity:0.2; }
+      100% { transform:scale(0.9); opacity:0.6; }
+    }
+    @keyframes haloSpin {
+      from { transform:rotate(0deg); }
+      to   { transform:rotate(360deg); }
+    }
+    @keyframes eyeBlink {
+      0%,90%,100% { transform:scaleY(1); }
+      95%          { transform:scaleY(0.1); }
+    }
+    .mBar {
+      width: 3px;
+      height: 2px;
+      background: rgba(10,132,255,0.7);
+      border-radius: 2px;
+      transition: height 0.08s ease;
+    }
+    .speaking-mouth .mBar {
+      animation: mouthWave 0.4s ease-in-out infinite alternate;
+    }
+    .speaking-mouth .mBar:nth-child(1) { animation-delay:0.00s; }
+    .speaking-mouth .mBar:nth-child(2) { animation-delay:0.08s; }
+    .speaking-mouth .mBar:nth-child(3) { animation-delay:0.16s; }
+    .speaking-mouth .mBar:nth-child(4) { animation-delay:0.08s; }
+    .speaking-mouth .mBar:nth-child(5) { animation-delay:0.00s; }
+    @keyframes mouthWave {
+      from { height:2px; }
+      to   { height:10px; }
+    }
+    #ariaBody.speaking-body > div:first-child {
+      box-shadow:0 0 40px rgba(10,132,255,0.6),
+                 inset 0 0 20px rgba(10,132,255,0.15) !important;
+    }
+
+    @keyframes barPulse {
+      from { transform: scaleY(0.4); opacity: 0.5; }
+      to   { transform: scaleY(1.4); opacity: 1.0; }
+    }
+    .aria-avatar.speaking {
+      animation: avatarPulse 1s ease-in-out infinite alternate;
+      box-shadow: 0 0 20px rgba(10,132,255,0.5);
+    }
+    @keyframes avatarPulse {
+      from { transform: scale(1.0); }
+      to   { transform: scale(1.12); }
+    }
+  </style>
+</head>
+<body>
+<div class="bg-orbs">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+
+<div class="app">
+
+  <!-- ═══ Nav ════════════════════════════════════════════════════════ -->
+  <nav>
+    <div class="nav-brand">
+      <div class="nav-logo">🎓</div>
+      <span class="nav-title">ARIA</span>
+    </div>
+    <div class="nav-right">
+      <span class="nav-room" id="navRoom">ROOM-101</span>
+      <div class="nav-status">
+        <div class="status-pip" id="statusPip"></div>
+        <span id="statusLabel">Idle</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ═══ Dashboard (always visible — no hero screen) ═════════════ -->
+  <div id="dashScreen">
+
+    <!-- Row 1: 4 metric cards -->
+    <div class="grid-hero mb-4">
+
+      <!-- Big live count -->
+      <div class="card count-card">
+        <div class="card-body">
+          <div class="count-label" id="countLabel">● Detection Idle</div>
+          <div class="count-number" id="liveCount">—</div>
+          <div class="count-sub" id="countSub">students detected · <span id="countTs">—</span></div>
+          <div class="occ-bar-wrap">
+            <div class="occ-bar-track">
+              <div class="occ-bar-fill" id="occFill" style="width:0%"></div>
+            </div>
+            <div class="occ-bar-labels">
+              <span>Occupancy</span>
+              <span id="occPct">0%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Today avg -->
+      <div class="card">
+        <div class="card-body">
+          <div class="stat-eyebrow">Today's Average</div>
+          <div class="stat-value" id="todayAvg">—</div>
+          <div class="stat-meta">students / session</div>
+          <div class="pill pill-gray" id="todayReadingsPill">⟳ loading</div>
+        </div>
+      </div>
+
+      <!-- Peak -->
+      <div class="card">
+        <div class="card-body">
+          <div class="stat-eyebrow">Peak Today</div>
+          <div class="stat-value" id="todayPeak">—</div>
+          <div class="stat-meta">highest count</div>
+          <div class="pill pill-gray" id="peakPct">—% of capacity</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Row 2: Chart + Session control -->
+    <div class="grid-mid mb-4">
+
+      <!-- Trend chart -->
+      <div class="card">
+        <div class="card-body">
+          <div class="section-header">
+            <div class="section-title">Weekly Trend</div>
+            <div class="section-sub" id="trendChange">7-day view</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="trendChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Session control — Start AND End on same card -->
+      <div class="card session-card">
+        <div class="session-body">
+          <div class="stat-eyebrow">Lecture Session</div>
+          <div class="timer-display" id="sessionTimer">00:00:00</div>
+
+          <!-- FIX: Both Start and End buttons live here on the dashboard -->
+          <button class="btn btn-primary" id="btnStartSession" onclick="startSession()">
+            Start Session
+          </button>
+          <button class="btn btn-stop" id="btnEndSession" onclick="endSession()" disabled>
+            End Session
+          </button>
+
+          <div class="session-info" id="sessionInfo"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Row 3: Alerts + ARIA -->
+    <div class="grid-bot mb-4">
+
+      <!-- Alerts -->
+      <div class="card">
+        <div class="card-body">
+          <div class="section-header">
+            <div class="section-title">Alerts</div>
+            <div class="section-sub" id="alertCount">Checking…</div>
+          </div>
+          <div class="alert-list" id="alertList">
+            <div class="empty-state">Fetching alerts…</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ARIA · Convai Character + Chat -->
+      <div class="card" style="padding:0;display:flex;flex-direction:column;overflow:hidden;min-height:500px;">
+
+        <!-- ── Convai Character View ──────────────────────────────── -->
+        <!-- This div is taken over by the Convai SDK to show the 3D character -->
+        <!-- If SDK is not configured, the CSS avatar fallback is shown -->
+        <div id="characterView"
+          style="position:relative;width:100%;height:300px;
+                 background:linear-gradient(160deg,#060614 0%,#0a0a20 60%,#060614 100%);
+                 overflow:hidden;border-radius:18px 18px 0 0;flex-shrink:0;">
+
+          <!-- CSS Avatar fallback (hidden when Convai SDK loads) -->
+          <div id="cssAvatarFallback"
+            style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;">
+            <!-- Ambient glow rings -->
+            <div style="position:absolute;width:220px;height:220px;border-radius:50%;
+                        background:radial-gradient(circle,rgba(10,132,255,0.12) 0%,transparent 70%);
+                        animation:glowPulse 3s ease-in-out infinite;"></div>
+            <div style="position:absolute;width:160px;height:160px;border-radius:50%;
+                        border:1px solid rgba(10,132,255,0.15);
+                        animation:ringExpand 3s ease-in-out infinite;"></div>
+            <!-- Avatar body -->
+            <div id="ariaBody" style="position:relative;z-index:2;
+                  display:flex;flex-direction:column;align-items:center;
+                  animation:float 4s ease-in-out infinite;">
+              <div style="position:relative;width:90px;height:90px;">
+                <div style="width:90px;height:90px;border-radius:50%;
+                             background:linear-gradient(145deg,#1a2a4a,#0d1830);
+                             border:2px solid rgba(10,132,255,0.4);
+                             box-shadow:0 0 30px rgba(10,132,255,0.3),inset 0 0 20px rgba(10,132,255,0.1);
+                             position:relative;overflow:hidden;">
+                  <div style="position:absolute;top:30px;left:20px;width:10px;height:10px;
+                               border-radius:50%;background:#0a84ff;box-shadow:0 0 8px #0a84ff;
+                               animation:eyeBlink 4s ease-in-out infinite;"></div>
+                  <div style="position:absolute;top:30px;right:20px;width:10px;height:10px;
+                               border-radius:50%;background:#0a84ff;box-shadow:0 0 8px #0a84ff;
+                               animation:eyeBlink 4s ease-in-out infinite 0.1s;"></div>
+                  <div id="mouthArea"
+                    style="position:absolute;bottom:22px;left:50%;transform:translateX(-50%);
+                           display:flex;gap:3px;align-items:center;height:12px;">
+                    <div class="mBar"></div><div class="mBar"></div><div class="mBar"></div>
+                    <div class="mBar"></div><div class="mBar"></div>
+                  </div>
+                </div>
+                <div style="position:absolute;top:-5px;left:-5px;right:-5px;bottom:-5px;
+                             border-radius:50%;border:1px solid rgba(10,132,255,0.25);
+                             animation:haloSpin 8s linear infinite;"></div>
+              </div>
+              <div style="margin-top:10px;width:100px;height:50px;
+                           background:linear-gradient(180deg,#1a2a4a,#0d1830);
+                           border-radius:50px 50px 0 0;
+                           border:1px solid rgba(10,132,255,0.2);"></div>
+            </div>
+          </div>
+
+          <!-- Convai SDK renders the 3D character here -->
+          <div id="convaiCharacterContainer"
+            style="position:absolute;inset:0;display:none;"></div>
+
+          <!-- Controls overlay (always visible) -->
+          <div style="position:absolute;top:10px;right:12px;
+                      display:flex;align-items:center;gap:8px;z-index:10;">
+            <div id="convaiStatusDot"
+              style="width:8px;height:8px;border-radius:50%;
+                     background:var(--text-3);transition:background .3s;"></div>
+            <button id="micBtn" onclick="handleMicClick()"
+              style="background:rgba(0,0,0,0.55);backdrop-filter:blur(10px);
+                     border:1px solid rgba(255,255,255,0.15);border-radius:50%;
+                     width:40px;height:40px;cursor:pointer;font-size:18px;color:#fff;
+                     display:flex;align-items:center;justify-content:center;
+                     transition:all .2s;" title="Push to talk">🎤</button>
+          </div>
+
+          <!-- Name plate -->
+          <div style="position:absolute;bottom:10px;left:14px;z-index:10;">
+            <div style="font-size:14px;font-weight:700;color:#fff;letter-spacing:0.5px;">ARIA</div>
+            <div id="ariaRole" style="font-size:11px;color:rgba(255,255,255,.5);">
+              Connected · ARIA ready</div>
+          </div>
+        </div>
+
+        <!-- Voice activity bar -->
+        <div id="voiceBar"
+          style="display:none;align-items:center;gap:6px;
+                 padding:5px 18px;flex-shrink:0;
+                 background:rgba(10,132,255,0.07);
+                 border-bottom:1px solid var(--border);">
+          <span id="voiceLabel" style="font-size:11px;color:var(--accent);">Listening…</span>
+          <div style="display:flex;gap:3px;align-items:center;">
+            <div class="bar"></div><div class="bar"></div>
+            <div class="bar"></div><div class="bar"></div>
+            <div class="bar"></div>
+          </div>
+        </div>
+
+        <!-- Chat transcript -->
+        <div class="chat-area" id="chatArea" style="flex:1;min-height:0;max-height:180px;">
+          <div class="bubble bubble-ai">
+            Hi! I'm ARIA. Click <strong>🎤</strong> to talk, or type below.<br>
+            <span style="font-size:11px;color:var(--text-3);">
+              Try: "How many students?" · "Any alerts?" · "Energy tips" · "Start lecture"
+            </span>
+          </div>
+        </div>
+
+        <!-- Text input -->
+        <div class="chat-input-row" style="flex-shrink:0;">
+          <input class="chat-input" id="chatInput" type="text"
+                 placeholder="Ask ARIA anything…"
+                 onkeydown="if(event.key==='Enter')sendTextToAria()" />
+          <button class="chat-send" onclick="sendTextToAria()">↑</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Row 4: Session history -->
+    <div class="card">
+      <div class="card-body">
+        <div class="section-header">
+          <div class="section-title">Session History</div>
+          <div class="section-sub">Last 5 lectures</div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Start</th>
+              <th>End</th>
+              <th>Duration</th>
+              <th>Avg Attendance</th>
+              <th>Utilization</th>
+            </tr>
+          </thead>
+          <tbody id="sessionTable">
+            <tr><td colspan="6" class="empty-state">No sessions yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /#dashScreen -->
+</div><!-- /.app -->
+
+<script>
+// ════════════════════════════════════════════════════════════════════
+// State
+// ════════════════════════════════════════════════════════════════════
+const CAPACITY = 60;
+let sessionActive  = false;
+let sessionStartTs = null;
+let timerInterval  = null;
+let pollInterval   = null;
+let trendChartInst = null;
+
+// ════════════════════════════════════════════════════════════════════
+// API helpers
+// ════════════════════════════════════════════════════════════════════
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  return r.json();
+}
+async function post(path, body = {}) {
+  return api(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════
+// Session lifecycle
+// FIX: No hero/dash screen switching — buttons are always on dashboard.
+//      Start enables detection and swaps button states.
+//      End disables detection and resets button states.
+// ════════════════════════════════════════════════════════════════════
+async function startSession() {
+  const btnStart = document.getElementById('btnStartSession');
+  const btnEnd   = document.getElementById('btnEndSession');
+
+  btnStart.disabled = true; // Prevent double-click during request
+  const res = await post('/session/start', { faculty: 'Faculty' });
+  if (res.status !== 'ok') {
+    alert(res.message);
+    btnStart.disabled = false;
+    return;
+  }
+
+  sessionActive  = true;
+  sessionStartTs = Date.now();
+
+  // Swap button states
+  btnStart.disabled = true;
+  btnEnd.disabled   = false;
+
+  // Nav indicator
+  document.getElementById('statusPip').classList.add('live');
+  document.getElementById('statusLabel').textContent = 'Live';
+
+  // Update count label
+  document.getElementById('countLabel').textContent = '● Live Detection Active';
+
+  // Clear any previous session-end message
+  document.getElementById('sessionInfo').textContent = '';
+
+  // Start timer
+  document.getElementById('sessionTimer').classList.add('running');
+  timerInterval = setInterval(tickTimer, 1000);
+
+  // Start polling
+  await refreshAll();
+  pollInterval = setInterval(refreshAll, 5000);
+}
+
+async function endSession() {
+  if (!sessionActive) return;
+
+  const btnStart = document.getElementById('btnStartSession');
+  const btnEnd   = document.getElementById('btnEndSession');
+  btnEnd.disabled = true; // Prevent double-click during request
+
+  const res = await post('/session/end');
+  if (res.status !== 'ok') {
+    alert(res.message);
+    btnEnd.disabled = false;
+    return;
+  }
+
+  clearInterval(timerInterval);
+  clearInterval(pollInterval);
+  timerInterval = null;
+  pollInterval  = null;
+  sessionActive  = false;
+  sessionStartTs = null;
+
+  // FIX: Reset timer display to 00:00:00 after ending
+  document.getElementById('sessionTimer').textContent = '00:00:00';
+  document.getElementById('sessionTimer').classList.remove('running');
+
+  // Swap button states back
+  btnEnd.disabled   = true;
+  btnStart.disabled = false;
+
+  // Nav indicator
+  document.getElementById('statusPip').classList.remove('live');
+  document.getElementById('statusLabel').textContent = 'Idle';
+
+  // Update count label
+  document.getElementById('countLabel').textContent = '● Detection Idle';
+
+  // Show session summary
+  const d = res.data;
+  document.getElementById('sessionInfo').textContent =
+    `Session complete · ${d.duration_mins} min · Avg ${d.avg_attendance} students`;
+
+  // Final data refresh
+  await refreshAll();
+}
+
+// ════════════════════════════════════════════════════════════════════
+// Timer
+// ════════════════════════════════════════════════════════════════════
+function tickTimer() {
+  if (!sessionStartTs) return;
+  const elapsed = Date.now() - sessionStartTs;
+  const h = String(Math.floor(elapsed / 3600000)).padStart(2, '0');
+  const m = String(Math.floor((elapsed % 3600000) / 60000)).padStart(2, '0');
+  const s = String(Math.floor((elapsed % 60000) / 1000)).padStart(2, '0');
+  document.getElementById('sessionTimer').textContent = `${h}:${m}:${s}`;
+}
+
+// ════════════════════════════════════════════════════════════════════
+// Data refresh
+// FIX: refreshTrend() now runs every cycle (not just first load).
+//      Old guard `if (!trendChartInst)` prevented trend updates.
+// ════════════════════════════════════════════════════════════════════
+async function refreshAll() {
+  await Promise.all([
+    refreshLive(),
+    refreshToday(),
+    refreshAlerts(),
+    refreshSessions(),
+    refreshTrend(),   // FIX: always refresh trend chart
+  ]);
+}
+
+async function refreshLive() {
+  try {
+    const res = await api('/live_attendance');
+    if (res.status !== 'ok') return;
+    const d = res.data;
+    // FIX: prefer live_count (real-time frame count) over logged count
+    const displayCount = parseInt(d.live_count ?? d.count ?? 0);
+    animateCount('liveCount', displayCount);
+    document.getElementById('occFill').style.width = Math.min(d.occupancy_pct, 100) + '%';
+    document.getElementById('occPct').textContent  = d.occupancy_pct + '%';
+    document.getElementById('navRoom').textContent  = d.classroom;
+    const ts = d.timestamp ? new Date(d.timestamp).toLocaleTimeString() : 'just now';
+    document.getElementById('countTs').textContent  = ts;
+  } catch(e) { console.error('refreshLive error:', e); }
+}
+
+async function refreshToday() {
+  try {
+    const res = await api('/session_stats');
+    if (res.status !== 'ok') return;
+    const today = res.data.today;
+    // FIX: Guard against null/undefined with fallback '—'
+    document.getElementById('todayAvg').textContent  = today.avg  ?? '—';
+    document.getElementById('todayPeak').textContent = today.peak ?? '—';
+    const peakPct = today.peak ? Math.round((today.peak / CAPACITY) * 100) : 0;
+    document.getElementById('peakPct').textContent = `${peakPct}% of capacity`;
+    // FIX: Set text content BEFORE updating class to avoid empty pill flash
+    const pill = document.getElementById('todayReadingsPill');
+    pill.textContent = `${today.readings ?? 0} readings today`;
+    pill.className   = 'pill ' + ((today.avg ?? 0) > 30 ? 'pill-green' : 'pill-gray');
+  } catch(e) { console.error('refreshToday error:', e); }
+}
+
+async function refreshAlerts() {
+  try {
+    const res = await api('/alerts');
+    if (res.status !== 'ok') return;
+    const alerts  = res.data.alerts;
+    const list    = document.getElementById('alertList');
+    document.getElementById('alertCount').textContent =
+      alerts.length ? `${alerts.length} active` : 'All clear';
+
+    const ICONS = { LOW_OCCUPANCY: '⚠️', ENERGY_OPTIMIZATION: '⚡', ROOM_REALLOCATION: '🏫' };
+    if (!alerts.length) {
+      list.innerHTML = `<div class="alert-item alert-ok">
+        <span style="font-size:20px">✅</span>
+        <span style="color:var(--green);font-size:13px">Everything looks good</span>
+      </div>`;
+      return;
+    }
+    list.innerHTML = alerts.map(a => `
+      <div class="alert-item ${a.severity === 'WARNING' ? 'alert-warn' : 'alert-info'}">
+        <div class="alert-icon">${ICONS[a.type] || '🔔'}</div>
+        <div>
+          <div class="alert-msg">${escHtml(a.message)}</div>
+          <div class="alert-hint">${escHtml(a.suggestion)}</div>
+        </div>
+      </div>`).join('');
+  } catch(e) { console.error('refreshAlerts error:', e); }
+}
+
+async function refreshSessions() {
+  try {
+    const res = await api('/session_stats');
+    if (res.status !== 'ok') return;
+    const sessions = res.data.recent_sessions;
+    const tbody    = document.getElementById('sessionTable');
+    if (!sessions || !sessions.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No sessions recorded yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = sessions.map(s => {
+      const start = s.start_time ? new Date(s.start_time) : null;
+      const end   = s.end_time   ? new Date(s.end_time)   : null;
+      const pct   = s.avg_attendance ? Math.round((s.avg_attendance / CAPACITY) * 100) : 0;
+      const cls   = pct >= 60 ? 'badge-green' : pct >= 30 ? 'badge-yellow' : 'badge-red';
+      return `<tr>
+        <td>${start ? start.toLocaleDateString('en', {month:'short',day:'numeric'}) : '—'}</td>
+        <td>${start ? start.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '—'}</td>
+        <td>${end   ? end.toLocaleTimeString([],   {hour:'2-digit',minute:'2-digit'}) : '<span style="color:var(--green)">Active</span>'}</td>
+        <td>${s.duration_mins ? s.duration_mins.toFixed(1) + ' min' : '—'}</td>
+        <td>${s.avg_attendance ? s.avg_attendance.toFixed(1) : '—'}</td>
+        <td><span class="badge ${cls}">${pct}%</span></td>
+      </tr>`;
+    }).join('');
+  } catch(e) { console.error('refreshSessions error:', e); }
+}
+
+async function refreshTrend() {
+  try {
+    const res = await api('/weekly_trends');
+    if (res.status !== 'ok') return;
+    const trends = res.data.trends;
+    if (!trends || !trends.length) return;
+
+    const labels = trends.map(t => {
+      const d = new Date(t.date + 'T00:00:00');
+      return d.toLocaleDateString('en', { weekday: 'short' });
+    });
+    const values = trends.map(t => t.avg_attendance);
+
+    const latest = trends[trends.length - 1];
+    const chg    = latest?.change_pct ?? 0;
+    document.getElementById('trendChange').textContent =
+      chg > 0 ? `↑ ${chg}% vs yesterday` : chg < 0 ? `↓ ${Math.abs(chg)}% vs yesterday` : 'Same as yesterday';
+
+    const ctx = document.getElementById('trendChart').getContext('2d');
+
+    // FIX: Destroy existing chart instance before recreating to prevent canvas reuse error
+    if (trendChartInst) {
+      trendChartInst.destroy();
+      trendChartInst = null;
+    }
+
+    const gradient = ctx.createLinearGradient(0, 0, 0, 200);
+    gradient.addColorStop(0, 'rgba(10,132,255,0.25)');
+    gradient.addColorStop(1, 'rgba(10,132,255,0.00)');
+
+    trendChartInst = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          data: values,
+          borderColor: '#0a84ff',
+          backgroundColor: gradient,
+          borderWidth: 2,
+          fill: true,
+          tension: 0.45,
+          pointBackgroundColor: '#0a84ff',
+          pointBorderColor: '#000',
+          pointBorderWidth: 2,
+          pointRadius: 5,
+          pointHoverRadius: 7,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: 'rgba(0,0,0,0.85)',
+            borderColor: 'rgba(255,255,255,0.12)',
+            borderWidth: 1,
+            titleColor: '#f5f5f7',
+            bodyColor: 'rgba(245,245,247,0.6)',
+            padding: 10,
+            callbacks: {
+              label: ctx => ` ${ctx.parsed.y} students`
+            }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: 'rgba(245,245,247,0.35)', font: { size: 11 } },
+            grid:  { color: 'rgba(255,255,255,0.04)' },
+            border:{ display: false }
+          },
+          y: {
+            ticks: { color: 'rgba(245,245,247,0.35)', font: { size: 11 } },
+            grid:  { color: 'rgba(255,255,255,0.04)' },
+            border:{ display: false },
+            beginAtZero: true
+          }
+        }
+      }
+    });
+  } catch(e) { console.error('refreshTrend error:', e); }
+}
+
+// ════════════════════════════════════════════════════════════════════
+// Count animation
+// ════════════════════════════════════════════════════════════════════
+function animateCount(id, target) {
+  const el = document.getElementById(id);
+  const start = parseInt(el.textContent) || 0;
+  if (start === target) return;
+  const dur = 600, fps = 60, steps = dur / (1000 / fps);
+  let step = 0;
+  const tick = () => {
+    step++;
+    const p = step / steps;
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(start + (target - start) * eased);
+    if (step < steps) requestAnimationFrame(tick);
+    else el.textContent = target;
+  };
+  requestAnimationFrame(tick);
+}
+
+// ════════════════════════════════════════════════════════════════════
+// ARIA VOICE — Convai REST API
+// ════════════════════════════════════════════════════════════════════
+let ariaSessionId = "-1";
+let ariaAudioCtx  = null;
+let ariaPlaying   = false;
+
+async function sendTextToAria() {
+  const input = document.getElementById('chatInput');
+  const text  = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  addBubble('user', text);
+  const tid = 'typing-' + Date.now();
+  addBubble('ai', '…', tid, 'color:var(--text-3)');
+
+  try {
+    const res = await fetch('/aria/chat', {
+      method : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body   : JSON.stringify({ question: text, session_id: ariaSessionId }),
+    });
+    const json = await res.json();
+    const data = json.data || {};
+
+    if (data.session_id) ariaSessionId = data.session_id;
+
+    const displayText = data.text || data.db_answer || 'No response received.';
+    const typingEl = document.getElementById(tid);
+    if (typingEl) typingEl.remove();
+    addBubble('ai', displayText);
+
+    if (data.audio_b64) {
+      await playBase64Audio(data.audio_b64);
+    }
+
+  } catch(e) {
+    const typingEl = document.getElementById(tid);
+    if (typingEl) typingEl.remove();
+    addBubble('ai', 'Could not reach server — is Flask running on :5000?');
+    console.error('ARIA chat error:', e);
+  }
+}
+
+async function playBase64Audio(b64) {
+  try {
+    if (!ariaAudioCtx) {
+      ariaAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (ariaAudioCtx.state === 'suspended') {
+      await ariaAudioCtx.resume();
+    }
+
+    const binary = atob(b64);
+    const bytes  = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+    const audioBuffer = await ariaAudioCtx.decodeAudioData(bytes.buffer);
+    const source      = ariaAudioCtx.createBufferSource();
+    source.buffer     = audioBuffer;
+    source.connect(ariaAudioCtx.destination);
+
+    startLipSync();
+    setVoiceBar(true, 'ARIA speaking…');
+    ariaPlaying = true;
+
+    source.onended = () => {
+      stopLipSync();
+      setVoiceBar(false);
+      ariaPlaying = false;
+    };
+
+    source.start(0);
+  } catch(e) {
+    console.error('Audio playback error:', e);
+    stopLipSync();
+    setVoiceBar(false);
+  }
+}
+
+// ── Mic: browser speech-to-text → /aria/chat ─────────────────────────
+//
+// ROOT CAUSE OF "Mic error: network" (appears TWICE):
+//   1. Web Speech API blocks on non-HTTPS non-localhost origins
+//   2. onerror fires → bubble #1
+//   3. onend fires immediately after → onend reset runs but micActive
+//      was never set to true, so next click re-runs and bubbles again
+//
+// FIXES applied:
+//   A. Detect HTTPS/localhost BEFORE creating recognition — show clear message
+//   B. _micGuard flag: onerror sets it true; onend clears after 100ms tick
+//      This prevents onend from retriggering a stale click handler
+//   C. onerror skips 'aborted' and 'no-speech' (not real errors)
+//   D. Actionable messages per error code (not-allowed, network)
+// ─────────────────────────────────────────────────────────────────────
+
+let _micGuard   = false;   // true while error recovery is in progress
+let recognition = null;
+let micActive   = false;
+
+// Called by mic button (onclick="handleMicClick()" in HTML)
+// Also aliased as toggleMic() for any legacy callers
+function handleMicClick() {
+  if (_micGuard) return;   // ignore clicks while recovering from error
+
+  // ── A. Check HTTPS / localhost ──────────────────────────────────
+  const isSecure = location.protocol === 'https:'
+    || location.hostname === 'localhost'
+    || location.hostname === '127.0.0.1';
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SR) {
+    addBubble('ai',
+      '🎤 Voice input requires Chrome or Edge.\n' +
+      'Firefox does not support Web Speech API.\n' +
+      'Typing below always works.');
+    return;
+  }
+
+  if (!isSecure) {
+    addBubble('ai',
+      '🔒 Microphone requires HTTPS or localhost.\n\n' +
+      'You are accessing via: ' + location.hostname + '\n\n' +
+      '▸ Fix: Open http://localhost:5000 instead of your IP address.\n' +
+      '▸ Or: Deploy with HTTPS for remote access.\n\n' +
+      'Typing below works on any URL ✓');
+    return;
+  }
+
+  // ── Toggle ──────────────────────────────────────────────────────
+  if (micActive) {
+    stopMic();
+  } else {
+    startMic(SR);
+  }
+}
+function toggleMic() { handleMicClick(); }  // alias
+
+function startMic(SR) {
+  const btn = document.getElementById('micBtn');
+  recognition = new SR();
+  recognition.lang            = 'en-US';
+  recognition.interimResults  = false;
+  recognition.maxAlternatives = 1;
+  recognition.continuous      = false;
+
+  recognition.onstart = () => {
+    micActive = true;
+    if (btn) {
+      btn.textContent       = '⏹';
+      btn.style.background  = 'rgba(10,132,255,0.3)';
+      btn.style.borderColor = 'var(--accent)';
+    }
+    setVoiceBar(true, 'Listening… speak now');
+    setStatusDot('green', 'Listening…');
+  };
+
+  recognition.onresult = (e) => {
+    const transcript = e.results[0][0].transcript;
+    const input = document.getElementById('chatInput');
+    if (input) input.value = transcript;
+    sendTextToAria();
+  };
+
+  // ── B. onerror: set guard, show ONE clear message ───────────────
+  recognition.onerror = (e) => {
+    _micGuard = true;  // blocks onend from re-triggering anything
+    console.warn('[Mic] error:', e.error);
+    // Skip non-error codes (aborted = we called .stop(), no-speech = silence)
+    if (e.error !== 'aborted' && e.error !== 'no-speech') {
+      const msg = {
+        'not-allowed': '🎤 Mic access denied.\nClick the 🔒 lock icon in the browser address bar and allow microphone access, then try again.',
+        'network':     '🔒 Mic requires HTTPS or localhost.\nOpen http://localhost:5000 instead of your IP address.'
+      }[e.error] || ('Mic error: ' + e.error + '. Try typing below.');
+      addBubble('ai', msg);
+    }
+  };
+
+  // ── C. onend: reset UI; guard prevents double-fire ──────────────
+  recognition.onend = () => {
+    micActive = false;
+    if (btn) {
+      btn.textContent       = '🎤';
+      btn.style.background  = 'rgba(0,0,0,0.55)';
+      btn.style.borderColor = 'rgba(255,255,255,0.15)';
+    }
+    setVoiceBar(false);
+    if (!ariaPlaying) setStatusDot('green', 'Connected · ARIA ready');
+    // Release guard after one event-loop tick
+    setTimeout(() => { _micGuard = false; }, 150);
+  };
+
+  try {
+    recognition.start();
+  } catch(e) {
+    addBubble('ai', 'Could not start microphone: ' + e.message);
+    micActive = false;
+    _micGuard = false;
+  }
+}
+
+function stopMic() {
+  try { if (recognition) recognition.stop(); } catch(_) {}
+  micActive = false;
+}
+
+// ── Avatar lip-sync ───────────────────────────────────────────────
+function startLipSync() {
+  document.getElementById('mouthArea')?.classList.add('speaking-mouth');
+  document.getElementById('ariaBody')?.classList.add('speaking-body');
+  document.getElementById('convaiStatusDot').style.boxShadow = '0 0 8px var(--green)';
+}
+
+function stopLipSync() {
+  document.getElementById('mouthArea')?.classList.remove('speaking-mouth');
+  document.getElementById('ariaBody')?.classList.remove('speaking-body');
+  document.getElementById('convaiStatusDot').style.boxShadow = '';
+}
+
+// ── UI helpers ────────────────────────────────────────────────────
+function addBubble(who, text, id, extraStyle) {
+  const area = document.getElementById('chatArea');
+  if (!area) return;
+  const div = document.createElement('div');
+  div.className = 'bubble bubble-' + who;
+  if (id) div.id = id;
+  if (extraStyle) div.style.cssText = extraStyle;
+  // Render \n as <br> so multi-line messages display correctly
+  div.innerHTML = escHtml(text)
+    .replace(/\n/g, '<br>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function setVoiceBar(show, label) {
+  const bar = document.getElementById('voiceBar');
+  const lbl = document.getElementById('voiceLabel');
+  if (bar) bar.style.display = show ? 'flex' : 'none';
+  if (lbl && label) lbl.textContent = label;
+}
+
+function setStatusDot(color, roleText) {
+  const dot  = document.getElementById('convaiStatusDot');
+  const role = document.getElementById('ariaRole');
+  const map  = { green:'var(--green)', yellow:'var(--yellow)', red:'var(--red)', gray:'var(--text-3)' };
+  if (dot)  dot.style.background = map[color] || map.gray;
+  if (role && roleText) role.textContent = roleText;
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;');
+}
+
+// ════════════════════════════════════════════════════════════════════
+// Init — check server for existing active session on page load,
+// then do an initial data refresh so dashboard isn't blank.
+// ════════════════════════════════════════════════════════════════════
+(async function init() {
+  setStatusDot('green', 'Connected · ARIA ready');
+
+  // ── Proactive mic availability check ───────────────────────────
+  // Detect HTTPS/localhost upfront so user isn't surprised by mic button
+  const isSecure = location.protocol === 'https:'
+    || location.hostname === 'localhost'
+    || location.hostname === '127.0.0.1';
+  const hasSR = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  const micBtn = document.getElementById('micBtn');
+  const ariaRole = document.getElementById('ariaRole');
+
+  if (!hasSR) {
+    if (micBtn)   { micBtn.style.opacity = '0.35'; micBtn.title = 'Use Chrome or Edge for voice'; }
+    if (ariaRole) ariaRole.textContent = 'Text mode · Voice needs Chrome';
+  } else if (!isSecure) {
+    // Yellow warning dot on the mic button — click will explain
+    if (micBtn) {
+      micBtn.title = 'Mic needs HTTPS or localhost — click for details';
+      micBtn.style.position = 'relative';
+      const badge = document.createElement('div');
+      badge.style.cssText = 'position:absolute;top:-2px;right:-2px;width:9px;height:9px;' +
+        'background:var(--yellow);border-radius:50%;border:1.5px solid #000;pointer-events:none;';
+      micBtn.appendChild(badge);
+    }
+    if (ariaRole) ariaRole.textContent = 'Typing works · Mic needs HTTPS';
+  }
+
+  try {
+    // FIX: Restore session state if server already has an active session
+    // (e.g. user refreshed the page mid-session)
+    const statusRes = await api('/session/status');
+    if (statusRes.status === 'ok' && statusRes.data.active) {
+      // Session is already running on the server — restore UI state
+      sessionActive  = true;
+      sessionStartTs = Date.now(); // approximate; timer won't be exact but stays running
+      document.getElementById('btnStartSession').disabled = true;
+      document.getElementById('btnEndSession').disabled   = false;
+      document.getElementById('statusPip').classList.add('live');
+      document.getElementById('statusLabel').textContent = 'Live';
+      document.getElementById('countLabel').textContent  = '● Live Detection Active';
+      document.getElementById('sessionTimer').classList.add('running');
+      timerInterval = setInterval(tickTimer, 1000);
+      pollInterval  = setInterval(refreshAll, 5000);
+    }
+  } catch(e) {
+    console.warn('Session status check failed:', e);
+  }
+  // Always do an initial data load
+  await refreshAll();
+})();
+</script>
+</body>
+</html>
